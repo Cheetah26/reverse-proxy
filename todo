@@ -1,0 +1,21 @@
+Server:
+- route for when no subdomain is specified
+  - requires knowing the hostname for the proxy server
+    - this additional config could allow chaining multiple proxy servers together
+- option to always go to default route instead of 404 page
+- https
+- configurable log levels
+- emoji?
+- print error logs for 502
+
+Client:
+- improve styling
+- sort endpoints
+
+Docker:
+  - improve dockerfile
+
+Additional ideas:
+- Error page improvements
+  - make pretty
+  - customizeable design

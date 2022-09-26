@@ -1,0 +1,69 @@
+@font-face {
+  font-family: Maven_Pro;
+  src: url(Maven_Pro/MavenPro-VariableFont_wght.ttf) format("truetype");
+}
+
+:root,
+html,
+body {
+  --base: #eee;
+  --bg: #ababab;
+  --fg: #338893;
+  --fg-hl: #61cfdc;
+  --accent: #6cd75e;
+
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+}
+
+* {
+  border-radius: 10px;
+}
+
+#app {
+  max-width: 900px;
+  min-height: calc(100% - 20px);
+
+  color: white;
+  font-family: Maven_Pro, sans-serif;
+
+  margin: 0 auto;
+  padding: 10px;
+
+  background-color: var(--base);
+}
+
+button {
+  border: none;
+  background-color: var(--bg);
+}
+
+button:hover {
+  background-color: var(--accent);
+}
+
+input {
+  border: 3px solid white;
+}
+
+input:active,
+input:focus {
+  border: 3px solid var(--accent);
+  /* outline: 1px solid var(--bg); */
+  outline: none;
+}
+
+.settingsArea {
+  background-color: var(--fg);
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.settingsArea>h2 {
+  margin: 0 0 10px 0;
+}
+
+*.error {
+  border: 2px solid red;
+}

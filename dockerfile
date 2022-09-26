@@ -1,10 +1,5 @@
-FROM golang:alpine
+FROM alpine
 
-WORKDIR /usr/local/src/reverse-proxy/
+COPY ./build /app
 
-COPY ./ ./
-
-RUN go mod download
-RUN go build -o /app/reverse-proxy .
-
-CMD ["/app/reverse-proxy"]
+CMD ["/app/reverse-proxy", "/app/config.json"]
