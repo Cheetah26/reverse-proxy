@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -11,64 +12,120 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"path/filepath"
-	"reverse-proxy/config"
 	"strconv"
 	"strings"
 )
 
 type Proxy struct {
-	config  *config.Config
-	server  *http.Server
-	restart chan bool
+	configLocation string
+	config         *Config
+	httpServer     *http.Server
+	httpsServer    *http.Server
+	restart        chan bool
 }
 
-func FromConfig(config *config.Config) *Proxy {
+func Create(configLocation string) *Proxy {
 	var p Proxy
+	p.configLocation = configLocation
 
-	p.config = config
-
-	p.server = &http.Server{
-		Addr:    ":" + strconv.Itoa(config.Port),
-		Handler: p.handler(),
+	if configLocation == "" { // Use default config if no config file is set
+		c := Default()
+		p.config = &c
+	} else { // Load the config file
+		c, err := LoadFromFile(configLocation)
+		if err != nil {
+			log.Fatal("Error creating proxy: ", err.Error())
+		}
+		p.config = c
 	}
 
-	p.restart = make(chan bool)
+	p.config.AbsolutifyPaths()
 
+	// Objects for each listener
+	p.httpServer = &http.Server{
+		Addr: ":" + strconv.Itoa(p.config.HttpPort),
+		TLSConfig: &tls.Config{
+			InsecureSkipVerify: true,
+		},
+		ErrorLog: log.Default(),
+		Handler:  p.handler("http"),
+	}
+
+	p.httpsServer = &http.Server{
+		Addr: ":" + strconv.Itoa(p.config.HttpsPort),
+		TLSConfig: &tls.Config{
+			InsecureSkipVerify: true,
+		},
+		ErrorLog: log.Default(),
+		Handler:  p.handler("http"),
+	}
 	return &p
 }
 
 // Run the server and handle restarts upon config changes
-func (p *Proxy) Run() error {
-	log.Printf("Server listening at %s", p.server.Addr)
-	go p.server.ListenAndServe()
+func (p *Proxy) Run() {
+	restart := make(chan bool)
 
-	for <-p.restart {
-		p.server.Shutdown(context.Background())
-		p = FromConfig(p.config)
-		log.Printf("Server listening at %s", p.server.Addr)
-		go p.server.ListenAndServe()
+	p.startListeners(restart)
+
+	for <-restart {
+		log.Printf("Loading new config and restarting...")
+
+		err := p.httpServer.Shutdown(context.TODO())
+		if err != nil {
+			log.Print(err)
+		}
+
+		err = p.httpsServer.Shutdown(context.TODO())
+		if err != nil {
+			log.Print(err)
+		}
+
+		p = Create(p.configLocation) // Re-create proxy with updated config
+
+		p.startListeners(restart)
 	}
-	return errors.New("None")
+}
+
+func (p *Proxy) startListeners(restart chan bool) {
+	p.restart = restart
+
+	// Start http
+	go func() {
+		log.Printf("Starting http at %s", p.httpServer.Addr)
+		err := p.httpServer.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal("Web server (HTTP): ", err)
+		}
+	}()
+
+	// Start https
+	go func() {
+		log.Printf("Starting https at %s", p.httpsServer.Addr)
+		err := p.httpsServer.ListenAndServeTLS(p.config.CertFile, p.config.KeyFile)
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal("Web server (HTTPS): ", err)
+		}
+	}()
 }
 
 // Proxy handler function
-func (p *Proxy) handler() http.HandlerFunc {
+func (p *Proxy) handler(proto string) http.HandlerFunc {
 	c := p.config
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("%s %s", r.Method, r.URL)
+		log.Printf("%s: %s %s%s", proto, r.Method, r.Host, r.URL)
 
 		// Split the URL into parts
 		host := strings.Split(r.Host, ".")[0]
 
-		// Check if matches Config Locatoin
+		// Check if the request is for the Config webui
 		if c.EnableWebUI && host == c.ConfigEndpoint {
 			p.handleConfigEndpoint(w, r)
 			return
 		}
 
 		// Get the appropriate endpoint
-		var endpoint *config.Endpoint
+		var endpoint *Endpoint
 		for _, ep := range c.Endpoints {
 			if ep.Name == host {
 				endpoint = &ep
@@ -78,19 +135,9 @@ func (p *Proxy) handler() http.HandlerFunc {
 
 		// Endpoint is not found, return error message to the client
 		if endpoint == nil {
-			log.Printf("no endpoint found for host: %s", host)
+			log.Printf("%s: no endpoint found for host: %s", proto, host)
 			w.WriteHeader(http.StatusNotFound)
-			errorRoot := p.config.ErrorPagesRoot
-			// Handle locations relative to the executable file
-			if !path.IsAbs(errorRoot) {
-				exLoc, err := os.Executable()
-				if err != nil {
-					panic(err)
-				}
-				basePath := filepath.Dir(exLoc)
-				errorRoot = path.Join(basePath, errorRoot)
-			}
-			errorFile := path.Join(errorRoot, "endpoint_not_found.html")
+			errorFile := path.Join(p.config.ErrorPagesRoot, "endpoint_not_found.html")
 			fileBytes, err := os.ReadFile(errorFile)
 			if err != nil {
 				log.Printf("Warning: could not open error file: %s\n%s", errorFile, err.Error())
@@ -109,19 +156,12 @@ func (p *Proxy) handler() http.HandlerFunc {
 		}
 		proxy := httputil.NewSingleHostReverseProxy(url)
 
-		proxy.ErrorHandler = func(writer http.ResponseWriter, r *http.Request, _ error) {
+		proxy.ErrorHandler = func(writer http.ResponseWriter, r *http.Request, err error) {
+			// Log the error
+			log.Printf("%s: endpoint request error: %s", proto, err)
+			// Write an error page to the client
 			w.WriteHeader(http.StatusBadGateway)
-			errorRoot := p.config.ErrorPagesRoot
-			// Handle locations relative to the executable file
-			if !path.IsAbs(errorRoot) {
-				exLoc, err := os.Executable()
-				if err != nil {
-					panic(err)
-				}
-				basePath := filepath.Dir(exLoc)
-				errorRoot = path.Join(basePath, errorRoot)
-			}
-			errorFile := path.Join(errorRoot, "endpoint_not_responding.html")
+			errorFile := path.Join(p.config.ErrorPagesRoot, "endpoint_not_responding.html")
 			fileBytes, err := os.ReadFile(errorFile)
 			if err != nil {
 				log.Printf("Warning: could not open error file: %s\n%s", errorFile, err.Error())
@@ -130,6 +170,11 @@ func (p *Proxy) handler() http.HandlerFunc {
 			}
 			writer.Write(fileBytes)
 		}
+
+		// proxy.Transport = &http.Transport{
+		// 	TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		// }
+
 		// Run and return response
 		proxy.ServeHTTP(w, r)
 	})
@@ -145,18 +190,8 @@ func (p *Proxy) handleConfigEndpoint(w http.ResponseWriter, r *http.Request) {
 			p.recieveConfig(w, r)
 		}
 	} else {
-		webuiPath := p.config.WebUIRoot
-		// Handle locations relative to the executable file
-		if !path.IsAbs(webuiPath) {
-			exLoc, err := os.Executable()
-			if err != nil {
-				panic(err)
-			}
-			basePath := filepath.Dir(exLoc)
-			webuiPath = path.Join(basePath, webuiPath)
-		}
-
 		// Serve the webui
+		webuiPath := p.config.WebUIRoot
 		log.Printf("Serving webui from: %s", webuiPath)
 		fileserver := http.FileServer(http.Dir(webuiPath))
 		fileserver.ServeHTTP(w, r)
@@ -179,7 +214,7 @@ func (p *Proxy) sendConfig(w http.ResponseWriter, r *http.Request) {
 func (p *Proxy) recieveConfig(w http.ResponseWriter, r *http.Request) {
 	// Used in string replacement for redirection
 	oldEndpoint := p.config.ConfigEndpoint
-	oldPort := p.config.Port
+	oldPort := p.config.HttpPort
 
 	bodyBytes, err := io.ReadAll(r.Body)
 	if err != nil {
@@ -198,7 +233,7 @@ func (p *Proxy) recieveConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = p.config.WriteToFile(p.config.ConfigFileLocation)
+	err = p.config.WriteToFile(p.configLocation)
 	if err != nil {
 		log.Print(err.Error())
 		return
@@ -206,7 +241,7 @@ func (p *Proxy) recieveConfig(w http.ResponseWriter, r *http.Request) {
 
 	location := "http://" + r.Host
 	location = strings.Replace(location, oldEndpoint, p.config.ConfigEndpoint, 1)
-	location = strings.Replace(location, fmt.Sprint(oldPort), fmt.Sprint(p.config.Port), 1)
+	location = strings.Replace(location, fmt.Sprint(oldPort), fmt.Sprint(p.config.HttpPort), 1)
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(location))
 	p.restart <- true

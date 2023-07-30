@@ -17,14 +17,16 @@ export let validEndpoint = (endpoint: string, config: Config): boolean => {
 
 export let validURL = (url: string): boolean => (
   RegExp(
-    /^(http(s)?):\/\/(.*\S.*)$/
+    // /^(http(s)?):\/\/(.*\S.*)$/
+    /^(.*\S.*)$/
   ).test(url)
 )
 
 // Check if the given config has any errors
 export let validConfig = (config: Config): boolean => {
   return (
-    validPort(config.Port) &&
+    validPort(config.HttpPort) &&
+    validPort(config.HttpsPort) &&
     validEndpoint(config.ConfigEndpoint, config) &&
     // Check that all endpoints are valid
     config.Endpoints

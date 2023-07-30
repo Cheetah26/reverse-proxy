@@ -1,5 +1,12 @@
 FROM alpine
 
-COPY ./build /app
+WORKDIR /app
 
-CMD ["/app/reverse-proxy", "/app/config.json"]
+COPY ./build .
+
+ENV CONFIG_LOCATION=/app/data/config.json
+
+EXPOSE 8080
+EXPOSE 8443
+
+CMD ["./reverse-proxy"]

@@ -1,8 +1,11 @@
 OUTPUT_DIR := build
-GOOS := linux
+CONTAINER_NAME := cheetah26/reverse-proxy
 
 windows: clean build-windows build-frontend copy-config
 linux: clean build-linux build-frontend copy-config
+
+docker: linux
+	docker build -t $(CONTAINER_NAME) .
 
 clean:
 	rm -rf $(OUTPUT_DIR)
@@ -11,7 +14,7 @@ build-windows:
 	go build -o $(OUTPUT_DIR)/reverse-proxy.exe reverse-proxy
 
 build-linux:
-	GOOS=$(GOOS) go build -o $(OUTPUT_DIR)/reverse-proxy reverse-proxy
+	GOOS=linux go build -o $(OUTPUT_DIR)/reverse-proxy reverse-proxy
 
 build-frontend: frontend/*
 	npm --prefix frontend run build
@@ -19,4 +22,4 @@ build-frontend: frontend/*
 	cp -r frontend/dist/* $(OUTPUT_DIR)/webui/
 
 copy-config:
-	cp -r src/static/* $(OUTPUT_DIR)/
+	cp -r src/config/ $(OUTPUT_DIR)/config

@@ -3,7 +3,8 @@ import { validConfig } from "./validation";
 
 // Structs matching the proxy server's config
 export interface Config {
-  Port: number;
+  HttpPort: number;
+  HttpsPort: number;
   ConfigEndpoint: string;
   Endpoints: Array<Endpoint>;
   ErrorMessage: string;
@@ -11,12 +12,16 @@ export interface Config {
 export interface Endpoint {
   Name: string;
   URL: string;
+  Enabled: boolean;
+  // Protocols: string[];
 }
 
 // Const used for created new endpoints
 export const EmptyEndpoint: Endpoint = {
   Name: "",
-  URL: ""
+  URL: "",
+  Enabled: true,
+  // Protocols: ["http"]
 }
 
 // Custom Svelte store
@@ -66,7 +71,7 @@ export let config = (() => {
         return;
       }
       alert("Config applied sucessfully, reloading")
-      response.text().then((location) => window.location.replace(location))
+      response.text().then((location) => window.location.href = location)
     }).catch((error) => console.log(error))
   }
 

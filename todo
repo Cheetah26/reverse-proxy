@@ -3,19 +3,22 @@ Server:
   - requires knowing the hostname for the proxy server
     - this additional config could allow chaining multiple proxy servers together
 - option to always go to default route instead of 404 page
-- https
 - configurable log levels
 - emoji?
 - print error logs for 502
+- Case-insensetive config
+- generate ssl certificate
+- handle ssl upgrades without redirecting the client
 
 Client:
 - improve styling
-- sort endpoints
+- only send & recieve the client-editable sections of config
 
 Docker:
   - improve dockerfile
 
 Additional ideas:
+- Get good tooling
 - Error page improvements
   - make pretty
   - customizeable design

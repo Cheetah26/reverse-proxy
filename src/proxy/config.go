@@ -1,57 +1,82 @@
-package config
+package proxy
 
 import (
 	"encoding/json"
+	"errors"
 	"io/ioutil"
 	"log"
 	"os"
+	"path/filepath"
 )
 
 type Config struct {
-	// Runtime-only data
-	ConfigFileLocation string `json:"-"`
-
 	// Settings configurable from config.json
-	EnableWebUI    bool   `json:",omitempty"`
-	WebUIRoot      string `json:",omitempty"`
-	ErrorPagesRoot string `json:",omitempty"`
+	EnableWebUI    bool   `json:""`
+	WebUIRoot      string `json:""`
+	ErrorPagesRoot string `json:""`
+	CertFile       string `json:""`
+	KeyFile        string `json:""`
 
 	// Settings configurable from config.json & webui
-	Port           int        `json:",string,omitempty"`
-	ConfigEndpoint string     `json:",omitempty"`
-	Endpoints      []Endpoint `json:",omitempty"`
+	HttpPort       int        `json:",string"`
+	HttpsPort      int        `json:",string"`
+	ConfigEndpoint string     `json:""`
+	Endpoints      []Endpoint `json:""`
 }
 
 type Endpoint struct {
-	Name string
-	URL  string
+	Name    string
+	URL     string
+	Enabled bool
+	// Protocols []string
 }
 
 func Default() Config {
-	location := ""
-	port := 8080
-	endpoints := []Endpoint{}
-	configEndpoint := "proxy"
-
 	return Config{
-		ConfigFileLocation: location,
-		Port:               port,
-		Endpoints:          endpoints,
-		ConfigEndpoint:     configEndpoint,
+		EnableWebUI:    true,
+		WebUIRoot:      "webui",
+		ErrorPagesRoot: "config/error-pages",
+		CertFile:       "config/certificate.pem",
+		KeyFile:        "config/key.pem",
+		HttpPort:       8080,
+		HttpsPort:      8443,
+		ConfigEndpoint: "proxy",
+		Endpoints: []Endpoint{
+			{
+				Name:    "example",
+				URL:     "http://example.com",
+				Enabled: true,
+				// Protocols: []string{"http", "https"},
+			}},
 	}
+}
+
+// I hate this but it'll work
+// Make sure all paths in the config are absolute
+func (c *Config) AbsolutifyPaths() {
+	c.WebUIRoot, _ = filepath.Abs(c.WebUIRoot)
+	c.ErrorPagesRoot, _ = filepath.Abs(c.ErrorPagesRoot)
+	c.CertFile, _ = filepath.Abs(c.CertFile)
+	c.KeyFile, _ = filepath.Abs(c.KeyFile)
 }
 
 // Create a config from a file
 // Loads the file and attempts to Unmarshal the JSON
+// If the file does not exist, it will attempt to create it default settings
 func LoadFromFile(file string) (*Config, error) {
+	c := Default()
+
 	data, err := os.ReadFile(file)
+	if errors.Is(err, os.ErrNotExist) {
+		c.WriteToFile(file)
+		return &c, nil
+	}
+
 	if err != nil {
 		return nil, err
 	}
 
-	c := Default()
 	c.FromJson(string(data))
-	c.ConfigFileLocation = file
 	return &c, nil
 }
 

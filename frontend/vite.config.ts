@@ -8,7 +8,7 @@ export default defineConfig({
     cors: true,
     proxy: {
       "/config": {
-        target: "http://proxy.localhost:8080/",
+        target: "http://proxy.localhost:6200/",
         changeOrigin: true,
       }
     }

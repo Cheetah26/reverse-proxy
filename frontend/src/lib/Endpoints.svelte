@@ -1,52 +1,98 @@
 <script lang="ts">
-  import { config } from "./config";
+  import { element, onMount } from "svelte/internal";
+  import { config, type Endpoint } from "./config";
   import { validEndpoint, validURL } from "./validation";
+  import ProtocolSelector from "./ProtocolSelector.svelte";
+
+  function reorder(endpoint, dir) {
+    let idx = $config.Endpoints.indexOf(endpoint);
+
+    if (dir == "up" && idx > 0) {
+      $config.Endpoints[idx] = $config.Endpoints[idx - 1]; // Copy next element into current element's slot
+      $config.Endpoints[idx - 1] = endpoint; // Move endpoint up one on the list
+    }
+
+    if (dir == "down" && idx < $config.Endpoints.length - 1) {
+      $config.Endpoints[idx] = $config.Endpoints[idx + 1];
+      $config.Endpoints[idx + 1] = endpoint;
+    }
+  }
 </script>
 
 <div class="settingsArea">
   <h2>Endpoints:</h2>
 
-  {#each $config.Endpoints as endpoint}
-    <div class="endpoint">
-      <input
-        type="text"
-        placeholder="Name"
-        bind:value={endpoint.Name}
-        class:error={!validEndpoint(endpoint.Name, $config)}
-      />
-      <span>&rightarrow;</span>
-      <input
-        type="text"
-        placeholder="URL"
-        bind:value={endpoint.URL}
-        class:error={!validURL(endpoint.URL)}
-      />
-      <button on:click={() => config.removeEndpoint(endpoint)}
-        >&ensp;X&ensp;</button
-      >
-    </div>
-  {/each}
-
+  <table>
+    <thead>
+      <tr>
+        <th>Move</th>
+        <th>Enabled</th>
+        <th>Name</th>
+        <th />
+        <th>URL</th>
+        <!-- <th>Protocols</th> -->
+      </tr>
+    </thead>
+    <tbody>
+      {#each $config.Endpoints as endpoint}
+        <tr>
+          <td>
+            <button on:click={() => reorder(endpoint, "up")}>▲</button>
+            <button on:click={() => reorder(endpoint, "down")}>▼</button>
+          </td>
+          <td>
+            <input type="checkbox" bind:checked={endpoint.Enabled} />
+          </td>
+          <td>
+            <input
+              type="text"
+              placeholder="Name"
+              bind:value={endpoint.Name}
+              class:error={!validEndpoint(endpoint.Name, $config)}
+            />
+          </td>
+          <td><span>&rightarrow;</span></td>
+          <td>
+            <input
+              type="text"
+              placeholder="URL"
+              bind:value={endpoint.URL}
+              class:error={!validURL(endpoint.URL)}
+            />
+          </td>
+          <!-- <td>
+            <ProtocolSelector bind:enabled={endpoint.Protocols} />
+          </td> -->
+          <td>
+            <button on:click={() => config.removeEndpoint(endpoint)}
+              >&ensp;X&ensp;</button
+            >
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
   <button id="addEndpoint" on:click={() => config.addEndpoint()}>Add</button>
 </div>
 
 <style>
-  .endpoint,
-  button {
-    margin: 5px 2px;
+  table {
+    width: 100%;
+    border-collapse: collapse;
   }
 
-  .endpoint {
-    display: flex;
-    flex-direction: row;
+  th {
+    border-bottom: 2px solid grey;
   }
-  .endpoint > * {
-    margin: 0 2px;
-  }
-  .endpoint input {
-    flex-grow: 1;
+
+  th,
+  td {
     padding: 2px 5px;
     text-align: center;
+  }
+
+  td input[type="text"] {
+    width: 100%;
   }
 
   #addEndpoint {
