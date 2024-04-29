@@ -26,7 +26,7 @@
                 nodejs = pkgs.nodejs_20;
               };
               docker = pkgs.dockerTools.buildImage {
-                name = "reverse-proxy";
+                name = "cheetah26/reverse-proxy";
                 tag = "latest";
                 copyToRoot = pkgs.buildEnv {
                   name = "default-config";

@@ -28,16 +28,11 @@ func Create(configLocation string) *Proxy {
 	var p Proxy
 	p.configLocation = configLocation
 
-	if configLocation == "" { // Use default config if no config file is set
-		c := Default()
-		p.config = &c
-	} else { // Load the config file
-		c, err := LoadFromFile(configLocation)
-		if err != nil {
-			log.Fatal("Error creating proxy: ", err.Error())
-		}
-		p.config = c
+	c, err := LoadFromFile(configLocation)
+	if err != nil {
+		log.Fatal("Error creating proxy: ", err.Error())
 	}
+	p.config = c
 
 	p.config.AbsolutifyPaths()
 

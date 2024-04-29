@@ -70,13 +70,14 @@ func LoadFromFile(file string) (*Config, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		c.WriteToFile(file)
 		return &c, nil
-	}
-
-	if err != nil {
+	} else if err != nil {
 		return nil, err
 	}
 
-	c.FromJson(string(data))
+	err = c.FromJson(string(data))
+	if err != nil {
+		return nil, err
+	}
 	return &c, nil
 }
 
@@ -119,10 +120,10 @@ func (c *Config) ToJSONPretty() (string, error) {
 func (c *Config) FromJson(data string) error {
 	n := *c
 	err := json.Unmarshal([]byte(data), &n)
-	*c = n
-	log.Printf("Running Config: %+v", n)
 	if err != nil {
 		return err
 	}
+	*c = n
+	log.Printf("Running Config: %+v", n)
 	return nil
 }
