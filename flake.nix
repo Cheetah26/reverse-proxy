@@ -18,6 +18,13 @@
                 name = "reverse-proxy";
                 src = ./src;
                 vendorHash = null;
+                # For static compilation
+                nativeBuildInputs = [pkgs.musl];
+                CGO_ENABLED = 0;
+                ldflags = [
+                  "-linkmode external"
+                  "-extldflags '-static -L${pkgs.musl}/lib'"
+                ];
               };
               frontend = pkgs.buildNpmPackage {
                 name = "reverse-proxy";
@@ -37,9 +44,9 @@
                   pathsToLink = [ "/default" "/webui" ];
                 };
                 config = {
-                  Cmd = [ "${pkgs.bash}/bin/bash" "/default/entrypoint.sh" ];
+                  Cmd = [ "sh" "/default/entrypoint.sh" ];
                   Env = [
-                    "PATH=${backend}/bin:${pkgs.coreutils}/bin"
+                    "PATH=${backend}/bin:${pkgs.pkgsStatic.busybox}/bin"
                     "CONFIG_LOCATION=/config/config.json"
                   ];
                   ExposedPorts = {
