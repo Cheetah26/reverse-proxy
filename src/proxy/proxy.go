@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	defaultfiles "reverse-proxy/proxy/default-files"
 	"strconv"
 	"strings"
 )
@@ -136,7 +137,7 @@ func (p *Proxy) handler(proto string) http.HandlerFunc {
 			fileBytes, err := os.ReadFile(errorFile)
 			if err != nil {
 				log.Printf("Warning: could not open error file: %s\n%s", errorFile, err.Error())
-				w.Write([]byte("Error: Endpoint not found"))
+				w.Write(defaultfiles.Get().EndpointNotFound)
 				return
 			}
 			w.Write(fileBytes)
@@ -160,7 +161,7 @@ func (p *Proxy) handler(proto string) http.HandlerFunc {
 			fileBytes, err := os.ReadFile(errorFile)
 			if err != nil {
 				log.Printf("Warning: could not open error file: %s\n%s", errorFile, err.Error())
-				w.Write([]byte("Error: Not responding"))
+				w.Write(defaultfiles.Get().EndpointNotResponding)
 				return
 			}
 			writer.Write(fileBytes)

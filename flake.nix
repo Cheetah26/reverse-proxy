@@ -41,15 +41,13 @@
             copyToRoot = pkgs.buildEnv {
               name = "default-config";
               paths = [
-                ./src
                 "${frontend}/lib/node_modules/webui"
               ];
-              pathsToLink = ["/default" "/webui"];
+              pathsToLink = ["/webui"];
             };
             config = {
-              Cmd = ["sh" "/default/entrypoint.sh"];
+              Cmd = ["${backend}/bin/reverse-proxy"];
               Env = [
-                "PATH=${backend}/bin:${pkgs.pkgsStatic.busybox}/bin"
                 "CONFIG_LOCATION=/config/config.json"
               ];
               ExposedPorts = {

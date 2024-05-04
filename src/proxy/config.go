@@ -1,12 +1,14 @@
 package proxy
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"io/ioutil"
 	"log"
 	"os"
 	"path/filepath"
+	defaultfiles "reverse-proxy/proxy/default-files"
 )
 
 type Config struct {
@@ -93,6 +95,25 @@ func (c *Config) WriteToFile(file string) error {
 	err = ioutil.WriteFile(file, bytes, 0644)
 	if err != nil {
 		return err
+	}
+
+	// Write html files if they don't exist
+	// notRespondingPath := path.Join(c.ErrorPagesRoot, "endpoint_not_responding.html")
+	// if _, err := os.Stat(notRespondingPath); errors.Is(err, os.ErrNotExist) {
+	// 	ioutil.WriteFile(notRespondingPath, defaultfiles.Get().EndpointNotResponding, fs.ModeExclusive)
+	// }
+	// notFoundPath := path.Join(c.ErrorPagesRoot, "endpoint_not_found.html")
+	// if _, err := os.Stat(notFoundPath); errors.Is(err, os.ErrNotExist) {
+	// 	ioutil.WriteFile(notFoundPath, defaultfiles.Get().EndpointNotFound, fs.ModeExclusive)
+	// }
+
+	if _, err := os.ReadFile(c.CertFile); errors.Is(err, os.ErrNotExist) {
+		log.Default().Println("Certificate file not found, writing default...")
+		ioutil.WriteFile(c.CertFile, defaultfiles.Get().Certificate, 0644)
+	}
+	if _, err := os.ReadFile(c.KeyFile); errors.Is(err, os.ErrNotExist) {
+		log.Default().Println("Key file not found, writing default...")
+		ioutil.WriteFile(c.KeyFile, defaultfiles.Get().Key, 0644)
 	}
 
 	return nil
